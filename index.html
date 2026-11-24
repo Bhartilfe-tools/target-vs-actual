@@ -930,8 +930,9 @@ function ppWeighted(list) {           // [[base, pct], ...] -> base-weighted pct
 }
 function ppChg(cy, ly) {
   if (cy === null || cy === undefined || ly === null || ly === undefined) return '<span class="pp-chg">—</span>';
-  const d = cy - ly;
-  return `<span class="pp-chg ${d >= 0 ? 'good' : 'bad'}">${d >= 0 ? '▲ +' : '▼ '}${d.toFixed(1)}</span>`;
+  const d = Math.round((cy - ly) * 10) / 10;   // round first so -0.03 shows as 0.0, not "▼ -0.0"
+  if (d === 0) return '<span class="pp-chg">0.0</span>';
+  return `<span class="pp-chg ${d > 0 ? 'good' : 'bad'}">${d > 0 ? '▲ +' : '▼ '}${d.toFixed(1)}</span>`;
 }
 function ppBase(v) { return (v === null || v === undefined) ? '—' : v.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
 
@@ -984,7 +985,7 @@ function renderPartnerBody(ch, cohort) {
     if (grouped) {
       const cyW = ppWeighted(list.filter(r => r.cy).map(r => r.cy));
       const lyW = ppWeighted(list.filter(r => r.ly).map(r => r.ly));
-      const cyB = list.reduce((t, r) => t + (r.cy ? r.cy[0] : 0), 0);
+      const cyB = list.some(r => r.cy) ? list.reduce((t, r) => t + (r.cy ? r.cy[0] : 0), 0) : null;
       html += `<tr class="pp-cat"><td>${cat || 'Other'} (${list.length})</td><td class="num pp-base">${ppBase(cyB)}</td><td class="num">${fmtPct(lyW)}</td><td class="num">${fmtPct(cyW)}</td><td class="num">${ppChg(cyW, lyW)}</td></tr>`;
     }
     list.forEach(r => {
@@ -995,9 +996,6 @@ function renderPartnerBody(ch, cohort) {
   const tc = co.total[cy] || null, tl = co.total[ly] || null;
   html += `<tr class="pp-total"><td>${ch} total</td><td class="num pp-base">${ppBase(tc ? tc[0] : null)}</td><td class="num">${fmtPct(tl ? tl[1] : null)}</td><td class="num">${fmtPct(tc ? tc[1] : null)}</td><td class="num">${ppChg(tc ? tc[1] : null, tl ? tl[1] : null)}</td></tr>`;
 
-  const listedBase = rows.reduce((t, r) => t + (r.cy ? r.cy[0] : 0), 0);
-  const gapNote = (tc && Math.abs(tc[0] - listedBase) > 0.05)
-    ? `<div class="pp-note">Partners listed add up to Rs ${ppBase(listedBase)} Cr of the Rs ${ppBase(tc[0])} Cr ${ch} ${cohort} base in ${cy}; the difference is in the source sheet.</div>` : '';
   const P = window.PARTNER_PERSISTENCY;
 
   body.innerHTML = `
@@ -1011,7 +1009,6 @@ function renderPartnerBody(ch, cohort) {
       <thead><tr><th>Partner</th><th class="pp-base">Base ${cy}</th><th><span class="pp-full">${ly} (LY)</span><span class="pp-short">LY</span></th><th><span class="pp-full">${cy} (CY)</span><span class="pp-short">CY</span></th><th><span class="pp-full">Change (pts)</span><span class="pp-short">Chg</span></th></tr></thead>
       <tbody>${html}</tbody>
     </table></div>
-    ${gapNote}
     ${P.source ? `<div class="pp-note">Source: ${P.source}.</div>` : ''}`;
 }
 

@@ -3,8 +3,8 @@
 Builds `partner-data.js` (the partner tables on the channel tabs) from the monthly partner-wise workbook.
 
 ```
-python3 parse.py "CAB & BANCA Partner wise.xlsx" partners.json      # also writes partners_checks.txt
-python3 build_js.py partners.json ../../partner-data.js "BANCA partner-wise workbook, data up to <Mon'YY>" Banca
+python3 parse.py CAB.xlsx partners.json [BANCA.xlsx]   # also writes partners_checks.txt
+python3 build_js.py partners.json ../../partner-data.js "CAB & BANCA partner-wise workbooks, data up to <Mon'YY>" CAB,Banca
 ```
 
 `parse.py` checks the workbook (partner rows vs total rows, copy-pasted rows, rows swapped between partners) and

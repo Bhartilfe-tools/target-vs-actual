@@ -2,8 +2,12 @@
 import json, sys, datetime
 import openpyxl
 
+# Usage: parse.py <workbook> <out.json> [banca_workbook]
+# CAB is the first sheet of <workbook>; Banca is its second sheet, or the second sheet of [banca_workbook]
+# (or its first sheet if it has only one) when CAB and Banca come in separate files.
 SRC, OUT = sys.argv[1], sys.argv[2]
 wb = openpyxl.load_workbook(SRC, data_only=True)
+wb_banca = openpyxl.load_workbook(sys.argv[3], data_only=True) if len(sys.argv) > 3 else wb
 issues = []
 
 def num(v):
@@ -42,7 +46,11 @@ def normcat(c):
     if c.lower().endswith('total'): return None
     return c[:1].upper() + c[1:].lower()
 for s in starts:
-    m = mlabel(ws.cell(1, s).value); months.append(m)
+    m = mlabel(ws.cell(1, s).value)
+    if m in months:   # the same month pasted twice: keep the first block only
+        issues.append(f'CAB {m}: month block appears twice in the sheet (column {openpyxl.utils.get_column_letter(s)}) - second copy ignored')
+        continue
+    months.append(m)
     cohort = cat = None
     for r in range(3, ws.max_row + 1):
         c0, c1, c2 = ws.cell(r, s).value, ws.cell(r, s + 1).value, ws.cell(r, s + 2).value
@@ -65,6 +73,32 @@ for s in starts:
             ser[m] = {'base': b, 'col': cc, 'p': cc / b, 'cat': ser[m]['cat']}
         else:
             ser[m] = {'base': gt, 'col': col or 0, 'p': p, 'cat': cat}
+# Rows interchanged between two partners in the source sheet (both partners' months before and after
+# line up only after the swap, base and persistency %). Values are swapped back; each keeps its own category.
+CAB_SWAPS = [
+    ('13M', "Sep'25", 'Prosales', 'BFSI'), ('13M', "Mar'26", 'Prosales', 'BFSI'),
+    ('13M', "Jun'26", 'RAP', 'Sridhar'), ('13M', "Aug'26", 'Prosales', 'BFSI'),
+    ('25M', "Jul'25", 'SMC', 'Others'),
+    ('37M', "Aug'25", 'EDOCD', 'Derisq'), ('37M', "Feb'26", 'SMC', 'Others'),
+    ('37M', "Apr'26", 'SMC', 'Others'), ('37M', "May'26", 'SMC', 'Others'),
+    ('49M', "May'25", 'SMC', 'Others'), ('49M', "Aug'25", 'EDOCD', 'Derisq'), ('49M', "Jul'26", 'Others', 'BFSI'),
+    ('61M', "May'25", 'SMC', 'Others'), ('61M', "Mar'26", 'Authentic', 'Prosales'), ('61M', "Sep'26", 'Others', 'Prosales'),
+]
+for cohort, mm, a, b in CAB_SWAPS:
+    ra, rb = cab.get(cohort, {}).get(a, {}).get(mm), cab.get(cohort, {}).get(b, {}).get(mm)
+    if not ra or not rb:
+        issues.append(f'CAB swap {cohort} {mm} {a}/{b}: one of the rows is missing - not swapped'); continue
+    for k in ('base', 'col', 'p'): ra[k], rb[k] = rb[k], ra[k]
+
+# Cohort total rows that are broken in the source sheet: use the sum of the partner rows instead.
+CAB_TOTAL_FROM_PARTNERS = [('37M', "Aug'26")]
+for cohort, mm in CAB_TOTAL_FROM_PARTNERS:
+    rows = [s[mm] for s in cab.get(cohort, {}).values() if mm in s]
+    b = sum(r['base'] for r in rows); c = sum(r['col'] for r in rows)
+    if b:
+        issues.append(f'CAB {cohort} {mm}: sheet total row ({cab_tot[cohort][mm]["base"]:.2f} Cr, {cab_tot[cohort][mm]["p"]*100:.1f}%) replaced by partner sum ({b:.2f} Cr, {c/b*100:.1f}%)')
+        cab_tot[cohort][mm] = {'base': b, 'col': c, 'p': c / b}
+
 # checks: identical partner rows in one month (copy-paste), partner sum vs the sheet's cohort total
 for cohort, pm in cab.items():
     for m in months:
@@ -81,7 +115,7 @@ for cohort, pm in cab.items():
             issues.append(f'CAB {cohort} {m}: partners listed add to {sb:.2f} Cr, sheet total row says {t["base"]:.2f} Cr (diff {t["base"]-sb:+.2f})')
 
 # ---------------- BANCA ----------------
-ws = wb.worksheets[1]
+ws = wb_banca.worksheets[1] if len(wb_banca.worksheets) > 1 else wb_banca.worksheets[0]
 banca, banca_tot = {}, {}
 r = 1
 while r <= ws.max_row:
