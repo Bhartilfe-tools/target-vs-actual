@@ -909,7 +909,8 @@ let activeCohort = '13M';
 // Data: partner-data.js (window.PARTNER_PERSISTENCY), built from the partner MIS workbook.
 // CY = chosen FY27 month, LY = the same month of FY26. Category sub-totals are base-weighted.
 const PARTNER_CHANNELS = ['CAB', 'Banca'];   // CAB shows up automatically once its data is added to partner-data.js
-const PP_CAT_ORDER = ['Platinum', 'Silver', 'Closed'];
+const PP_NOT_CY = 'Not in CY list';   // partners with an LY number but no row in the chosen CY month
+const PP_CAT_ORDER = ['Platinum', 'Silver', 'Active', 'Inactive', 'Closed', PP_NOT_CY];
 let partnerMonth = null;   // chosen CY month; null = latest month with data
 
 function ppData(ch) {
@@ -971,7 +972,7 @@ function renderPartnerBody(ch, cohort) {
   // Partners present in either month, grouped by their CY category
   const rows = co.partners.map(p => {
     const c = p.s[cy] || null, l = p.s[ly] || null;
-    return { name: p.name, cat: (c && c[2]) || (l && l[2]) || '', cy: c, ly: l };
+    return { name: p.name, cat: c ? (c[2] || '') : (l && l[2] ? PP_NOT_CY : ''), cy: c, ly: l };
   }).filter(r => r.cy || r.ly);
   const cats = [...new Set(rows.map(r => r.cat))].sort((a, b) => {
     const ia = PP_CAT_ORDER.indexOf(a), ib = PP_CAT_ORDER.indexOf(b);
