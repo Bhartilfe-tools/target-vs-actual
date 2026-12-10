@@ -4,14 +4,17 @@ Snapshot layout (one sheet): a Banca block and a CAB block. Per cohort the colum
 Base | Plan | Actual | Final | Curr DRR | Exp DRR | VoP | YOY | LY ; the month's persistency is "Final"
 (VoP = Final - Plan and YOY = Final - LY in the sheet), "LY" is the same month last year.
 
-Usage: python3 add_month.py <snapshot.xlsx> <Mon'YY> [partner-data.js]
+Usage: python3 add_month.py <snapshot.xlsx> <Mon'YY> [partner-data.js] [--use-file-ly]
+(--use-file-ly: where the file's LY differs from last year's month on the site, take the file's LY.)
 Writes partner-data.js in place and prints every check; fix the workbook and rerun if a check fails.
 """
 import json, re, sys
 import openpyxl
 
 SRC, MONTH = sys.argv[1], sys.argv[2]
-JS = sys.argv[3] if len(sys.argv) > 3 else '../../partner-data.js'
+ARGS = [a for a in sys.argv[3:] if not a.startswith('--')]
+JS = ARGS[0] if ARGS else '../../partner-data.js'
+USE_FILE_LY = '--use-file-ly' in sys.argv
 LY_MONTH = MONTH[:-2] + '%02d' % (int(MONTH[-2:]) - 1)
 
 COHORT_COLS = {  # cohort -> (base, final, ly) column letters
@@ -102,7 +105,9 @@ for ch, hdr in blocks.items():
                         p['s'][LY_MONTH] = [0, round(ly * 100, 2)] + ([ccat] if ccat else [])
                         issues.append(f'{ch} {c} {name}: no {LY_MONTH} on the site; LY {ly*100:.2f}% taken from this file (row % only)')
                 elif abs(old[1] - ly * 100) > 0.06:
-                    issues.append(f'{ch} {c} {name}: LY in file {ly*100:.2f}% vs {LY_MONTH} on site {old[1]:.2f}%')
+                    issues.append(f'{ch} {c} {name}: LY in file {ly*100:.2f}% vs {LY_MONTH} on site {old[1]:.2f}%'
+                                  + (' -> file LY used' if USE_FILE_LY else ''))
+                    if USE_FILE_LY: old[1] = round(ly * 100, 2)
         tb, tf, tl = totals.get(c, (None, None, None))
         if tb and tf is not None:
             co['total'][MONTH] = [round(tb, 4), round(tf * 100, 2)]

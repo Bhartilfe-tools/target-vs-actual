@@ -17,9 +17,9 @@ From Nov'26 the data comes as one closing snapshot per month (Base / Plan / Actu
 cohort). Add the month on top of what is already in `partner-data.js`:
 
 ```
-python3 add_month.py "CAB & BANCA Partner wise 13M to 61M Nov26 Closing.xlsx" "Nov'26" ../../partner-data.js
+python3 add_month.py "CAB & BANCA Partner wise 13M to 61M Nov26 Closing.xlsx" "Nov'26" ../../partner-data.js --use-file-ly
 ```
 
 It uses **Final** as the month's persistency, checks partners against the total rows, and compares the file's LY
-column with the same month last year already on the site (the site's LY is kept; differences are only reported).
+column with the same month last year already on the site; with --use-file-ly (agreed from Nov'26) the file's LY replaces the site's where they differ.
 New spellings of partner names go in `NAMES`.
