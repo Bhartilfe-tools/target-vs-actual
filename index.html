@@ -598,6 +598,12 @@ CHANNELS.forEach((ch, i) => {
   a.href = 'leaderboard.html';
   a.innerHTML = '&#9733; Channel Leaderboard';
   tabBar.insertBefore(a, tabBar.firstChild);
+  // Jan'27 initiatives: EDM plan and creatives (separate page)
+  const e = document.createElement('a');
+  e.className = 'tab-btn leaderboard-link';
+  e.href = 'jan-initiatives.html';
+  e.textContent = "Jan'27 Initiatives (EDMs)";
+  tabBar.insertBefore(e, a.nextSibling);
 })();
 
 let charts = {};
